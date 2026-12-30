@@ -97,6 +97,34 @@ for t in threads:
     t.join()
 check("50 simultaneous cards from a shared pool: 50 cards, no errors", len(built) == 50 and not errors)
 
+# ---- several cards at once with an empty pool and a slow model: none waits for all the others ----
+
+
+def slow_gen(*args):
+    time.sleep(0.8)
+    return json.dumps({"words": [{"word": e["word"]} for e in random.sample(entries, 4)]}, separators=(",", ":"))
+
+
+eng._gen, eng.pool, eng.model_seconds = slow_gen, [], 1.0
+took, sizes = [], []
+
+
+def timed_build():
+    start = time.monotonic()
+    card, _ = eng.build_card(None)
+    took.append(time.monotonic() - start)
+    sizes.append(len({w["word"] for w in card["words"]}))
+
+
+threads = [threading.Thread(target=timed_build) for _ in range(6)]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
+# At most the 1.0 s limit plus one proposal already started (0.8 s); without the limit, over 10 s.
+check(f"6 cards at once from a slow model: 10 words each, slowest {max(took):.1f} s",
+      sizes == [10] * 6 and max(took) < 2.5)
+
 calls = {"n": 0}
 
 

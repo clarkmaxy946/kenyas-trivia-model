@@ -23,6 +23,8 @@ import cards  # noqa: E402
 
 log = logging.getLogger(__name__)
 
+MODEL_SECONDS_PER_CARD = 10  # how long a card may wait for the model before the verified list fills it
+
 WORD_RE = re.compile(r'"word":"((?:[^"\\]|\\.)*)"')
 
 
@@ -76,10 +78,11 @@ class LobbyStore:
 
 class Engine:
     def __init__(self, data_dir, ckpt=None, tokenizer=None, tier="serving", pool_size=0,
-                 temperature=0.7, top_k=40, max_tries=3):
+                 temperature=0.7, top_k=40, max_tries=3, model_seconds=MODEL_SECONDS_PER_CARD):
         self.verified = Verified(data_dir, tier)
         self.lobbies = LobbyStore()
         self.temperature, self.top_k, self.max_tries = temperature, top_k, max_tries
+        self.model_seconds = model_seconds
         self.model = None
         self.lock = threading.Lock()  # one generation at a time on the model
         self.pool_lock = threading.Lock()  # the pool is shared by request threads and the refill thread
@@ -99,9 +102,15 @@ class Engine:
             threading.Thread(target=self._refill_loop, daemon=True).start()
 
     # ---- the model's proposal -> verified entries only ----
-    def _propose(self):
-        with self.lock:
+    def _propose(self, wait=None):
+        """One proposal. With `wait`, gives up after that many seconds if the model is still busy
+        with other proposals, and returns no words (the verified list then fills the card)."""
+        if not self.lock.acquire(timeout=-1 if wait is None else max(0, wait)):
+            return []
+        try:
             text = self._gen(self.net, self.tok, self.device, self.temperature, self.top_k)
+        finally:
+            self.lock.release()
         self._count(generations=1)
         found, seen = [], set()
         for w in WORD_RE.findall(text):
@@ -173,9 +182,11 @@ class Engine:
                 if proposal is None:
                     break
                 take(proposal)
-            tries = 0
-            while len(chosen) < cards.CARD_SIZE and tries < self.max_tries:
-                take(self._propose())
+            # The pool is empty. Ask the model directly, but not for long: several matches may be
+            # waiting. A proposal that has started is finished, so a card can take a little longer.
+            tries, deadline = 0, time.monotonic() + self.model_seconds
+            while len(chosen) < cards.CARD_SIZE and tries < self.max_tries and time.monotonic() < deadline:
+                take(self._propose(wait=deadline - time.monotonic()))
                 tries += 1
         n_model = len(chosen)
 

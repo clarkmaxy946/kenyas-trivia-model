@@ -25,6 +25,8 @@ The checkpoint is `model\best_cards_fp16.pt`. Then:
     set SERVICE_TOKEN=pick-a-long-random-secret
     python -m uvicorn service.app:app --host 127.0.0.1 --port 8000
 POOL_SIZE=8 keeps 8 model-proposed cards ready in the background so requests answer fast.
+When they run out, a card asks the model directly for at most 10 seconds (MODEL_SECONDS_PER_CARD in
+service\engine.py) and takes the rest of its words from the verified list.
 
 ## Settings
     SERVICE_TOKEN    shared secret (required; the service will not start without it)
@@ -52,8 +54,9 @@ beyond 2 at once are refused with 503 and counted as failed.
     pip install httpx
     python service\check_service.py
 The token (401 without it), hidden docs, 503 when busy, 50 simultaneous cards from the shared
-pool, and a refill thread that survives an error. CI (.github/workflows/ci.yml) runs it on every
-push, checks the service refuses to start without a token, builds the image and asks it for a card.
+pool, six cards at once from a slow model, and a refill thread that survives an error. CI
+(.github/workflows/ci.yml) runs it on every push, checks the service refuses to start without a
+token, builds the image and asks it for a card.
 GET /health shows `refill_last_success_seconds`: a number that keeps growing means the background
 refill is stuck (see `refill_errors`).
 
