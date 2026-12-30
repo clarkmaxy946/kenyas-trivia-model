@@ -1,0 +1,2 @@
+# The trained model (best_cards_fp16.pt) goes in this folder. It is git-ignored and shared separately;
+# this file only keeps the folder in the repository, because the Dockerfile copies it.
