@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install the service's pinned requirements (torch is only needed with a checkpoint)
+        run: |
+          grep -v '^torch' service/requirements.txt > /tmp/req.txt
+          python -m pip install -r /tmp/req.txt httpx==0.29.0
+      - name: The service refuses to start without a token
+        run: |
+          if SERVICE_TOKEN= DATA=data/corpus python -c "import service.app"; then
+            echo "it started without SERVICE_TOKEN"; exit 1
+          fi
+      - name: Service checks (token, hidden docs, 503 when busy, the pool under 50 requests, refill)
+        run: python service/check_service.py
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The image builds
+        # The checkpoint is released separately (it is git-ignored), so this image serves cards
+        # from the verified pool. With model/best_cards_fp16.pt present, X-Card-Source reports
+        # model=N with N > 0, which proves the checkpoint loaded.
+        run: docker build -t kenyas-trivia .
+      - name: The image answers one card, with the token, as an ordinary user
+        run: |
+          docker run -d --name cards -p 127.0.0.1:8000:8000 -e SERVICE_TOKEN=ci-token -e CKPT= kenyas-trivia
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break; sleep 2; done
+          test "$(docker exec cards id -u)" != "0"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/generate_card)" = "401"
+          curl -sf -D headers.txt -X POST -H "Authorization: Bearer ci-token" -H "Content-Type: application/json" \
+            -d '{}' http://127.0.0.1:8000/generate_card | python -c "import json,sys; assert len(json.load(sys.stdin)['words']) == 10"
+          grep -i '^x-card-source' headers.txt

@@ -15,6 +15,7 @@ Then:  python eval/rating_sheet.py --summarise eval/ratings.csv
 import argparse
 import csv
 import json
+import os
 import statistics
 import urllib.request
 
@@ -35,6 +36,7 @@ def main():
     ap.add_argument("--cards", type=int, default=10)
     ap.add_argument("--out", default="eval/ratings.csv")
     ap.add_argument("--summarise")
+    ap.add_argument("--token", default=os.environ.get("SERVICE_TOKEN", ""), help="the service's SERVICE_TOKEN")
     a = ap.parse_args()
     if a.summarise:
         return summarise(a.summarise)
@@ -42,7 +44,10 @@ def main():
         w = csv.DictWriter(f, fieldnames=COLS)
         w.writeheader()
         for i in range(a.cards):
-            req = urllib.request.Request(a.url + "/generate_card", b"{}", {"Content-Type": "application/json"})
+            headers = {"Content-Type": "application/json"}
+            if a.token:
+                headers["Authorization"] = f"Bearer {a.token}"
+            req = urllib.request.Request(a.url + "/generate_card", b"{}", headers)
             card = json.loads(urllib.request.urlopen(req, timeout=300).read())
             for e in card["words"]:
                 w.writerow({"card": i + 1, "word": e["word"], "alias": e["alias"], "hint": e["hint"]})

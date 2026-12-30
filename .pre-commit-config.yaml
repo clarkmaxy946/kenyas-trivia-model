@@ -1,0 +1,25 @@
+# Checks that run before every commit:  pip install pre-commit && pre-commit install
+repos:
+  # Refuse any commit that contains a key, a token or a password.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files   # checkpoints are released separately, never committed
+        args: ["--maxkb=2000"]
+        exclude: '^data/'
+      - id: detect-private-key
+      - id: check-merge-conflict
+
+  - repo: local
+    hooks:
+      - id: no-env-files
+        name: refuse .env files
+        entry: ".env files must never be committed. Unstage it: git restore --staged <file>"
+        language: fail
+        files: '(^|/)\.env(\.[^/]*)?$'
+        exclude: '\.example$'

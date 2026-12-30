@@ -1,0 +1,4 @@
+# Keep line endings the same in every file, whatever the OS that edits it.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf

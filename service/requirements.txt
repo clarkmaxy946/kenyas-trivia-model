@@ -1,6 +1,9 @@
-fastapi
-uvicorn
-pydantic
-tokenizers
-numpy
-torch
+# Pinned so the Docker image builds the same every time (tested on Python 3.13).
+# torch comes from the CPU-only index: pip install -r service/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+fastapi==0.165.0
+starlette==1.10.0
+uvicorn==0.55.0
+pydantic==2.14.4
+tokenizers==0.23.3
+numpy==2.5.5
+torch==2.15.0

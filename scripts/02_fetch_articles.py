@@ -34,7 +34,7 @@ def load_helpers():
 def main():
     collect = load_helpers()
     if "YOUR-EMAIL" in collect.CONTACT:
-        print("Edit CONTACT in scripts/01_collect_candidates.py first.")
+        print("Set WIKIMEDIA_CONTACT to your email first (Wikimedia asks for a contact).")
         sys.exit(1)
 
     with open(IN_CSV, newline="", encoding="utf-8-sig") as f:

@@ -18,6 +18,7 @@ Needs internet access to en.wikipedia.org. Re-running reuses the cached crawl
 
 Wikipedia text is CC BY-SA 4.0: keep the `url` column, it is the attribution.
 """
+import os
 import csv
 import json
 import re
@@ -31,7 +32,7 @@ from tqdm import tqdm
 
 # ----------------------------------------------------------------- config ---
 # Wikimedia asks for a User-Agent that says who you are. Put your own contact.
-CONTACT = "clarkmaxwell946@gmail.com"
+CONTACT = os.environ.get("WIKIMEDIA_CONTACT", "YOUR-EMAIL@example.com")  # set WIKIMEDIA_CONTACT to your email
 USER_AGENT = f"KenyasTriviaDataBuilder/0.1 (DeKUT student project; {CONTACT})"
 
 API = "https://en.wikipedia.org/w/api.php"
@@ -227,7 +228,7 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     if "YOUR-EMAIL" in CONTACT:
-        print("Edit CONTACT at the top of this file first (Wikimedia asks for it).")
+        print("Set WIKIMEDIA_CONTACT to your email first (Wikimedia asks for a contact).")
         sys.exit(1)
 
     if CRAWL_CACHE.exists():

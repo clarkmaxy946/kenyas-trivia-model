@@ -27,7 +27,7 @@ PREFIX = '{"words":[{"word":"'
 
 
 def load(ckpt, tokenizer, device):
-    ck = torch.load(ckpt, map_location=device)
+    ck = torch.load(ckpt, map_location=device, weights_only=True)
     net = M.GPT(M.GPTConfig(**ck["config"])).to(device)
     net.load_state_dict(ck["model"])
     net.eval()

@@ -115,13 +115,13 @@ def main():
     best_path = out / f"best_{a.stage}.pt"
     step, best, bad = 0, float("inf"), 0
     if ckpt_path.exists():  # resume after a session restart
-        ck = torch.load(ckpt_path, map_location=device)
+        ck = torch.load(ckpt_path, map_location=device, weights_only=True)
         net.load_state_dict(ck["model"])
         opt.load_state_dict(ck["opt"])
         step, best, bad = ck["step"], ck["best"], ck["bad"]
         print(f"RESUMED from {ckpt_path} at step {step} (best val {best:.4f})", flush=True)
     elif a.init_from:
-        net.load_state_dict(torch.load(a.init_from, map_location=device)["model"])
+        net.load_state_dict(torch.load(a.init_from, map_location=device, weights_only=True)["model"])
         print(f"initialised weights from {a.init_from}", flush=True)
 
     if a.stage == "pretrain":
